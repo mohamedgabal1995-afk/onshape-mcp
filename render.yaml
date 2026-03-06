@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: onshape-mcp
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    envVars:
+      - key: ONSHAPE_ACCESS
+        sync: false
+      - key: ONSHAPE_SECRET
+        sync: false
+      - key: PORT
+        value: 8000
