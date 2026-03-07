@@ -50,8 +50,8 @@ def get_dims(did, wid, eid):
                 dims.append({
                     "name": p.get("name","?"),
                     "width_mm": round((bb['highX']-bb['lowX'])*1000,1),
-                    "height_mm": round((bb['highZ']-bb['lowZ'])*1000,1),
-                    "depth_mm": round((bb['highY']-bb['lowY'])*1000,1)
+                    "height_mm": round((bb['highY']-bb['lowY'])*1000,1),
+                    "depth_mm": round((bb['highZ']-bb['lowZ'])*1000,1)
                 })
     return dims
 
@@ -212,7 +212,7 @@ TOOL_HANDLERS = {t["name"]: globals()[f"handle_{t['name']}"] for t in TOOLS}
 # ===== MCP =====
 def handle_mcp(msg):
     m, mid, p = msg.get("method",""), msg.get("id"), msg.get("params",{})
-    if m == "initialize": return {"jsonrpc":"2.0","id":mid,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"onshape-mcp","version":"2.1.0"}}}
+    if m == "initialize": return {"jsonrpc":"2.0","id":mid,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"onshape-mcp","version":"2.2.0"}}}
     if m == "notifications/initialized": return None
     if m == "tools/list": return {"jsonrpc":"2.0","id":mid,"result":{"tools":TOOLS}}
     if m == "tools/call":
@@ -251,7 +251,7 @@ async def root():
     ok = False
     try: s,_ = api_get("/documents",params={"limit":1}); ok=(s==200)
     except: pass
-    return {"service":"Onshape MCP Server","version":"2.1.0","status":"running","onshape_connected":ok,"tools":[t["name"] for t in TOOLS]}
+    return {"service":"Onshape MCP Server","version":"2.2.0","status":"running","onshape_connected":ok,"tools":[t["name"] for t in TOOLS]}
 
 @app.get("/health")
 async def health(): return {"status":"ok"}
