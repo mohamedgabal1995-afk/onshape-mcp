@@ -1,7 +1,7 @@
 """
-Onshape MCP Server v2.1 — Axis Fix
+Onshape MCP Server v2.2.0 — Keep-Alive Edition
 """
-import os, json, uuid, asyncio, logging
+import os, json, uuid, asyncio, logging, threading, time as _time
 import requests
 from requests.auth import HTTPBasicAuth
 from fastapi import FastAPI, Request
@@ -15,8 +15,21 @@ PORT = int(os.environ.get("PORT", "8000"))
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("onshape-mcp")
-app = FastAPI(title="Onshape MCP Server v2.1")
+app = FastAPI(title="Onshape MCP Server v2.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+# Keep-alive: self-ping every 10 min to prevent Render free tier sleep
+def _keep_alive():
+    import urllib.request
+    _time.sleep(30)
+    while True:
+        _time.sleep(600)
+        try:
+            urllib.request.urlopen(f"http://0.0.0.0:{PORT}/health", timeout=5)
+            logger.info("Keep-alive ping OK")
+        except:
+            pass
+threading.Thread(target=_keep_alive, daemon=True).start()
 
 def auth(): return HTTPBasicAuth(ONSHAPE_ACCESS, ONSHAPE_SECRET)
 def api_get(path, params=None):
@@ -45,8 +58,6 @@ def get_dims(did, wid, eid):
         for p in parts:
             s2, bb = api_get(f"/parts/d/{did}/w/{wid}/e/{eid}/partid/{p['partId']}/boundingboxes")
             if s2 == 200:
-                # X=width, Y→depth (onpy front plane maps sketch-Y to model-Z), Z→height (extrude goes Y)
-                # So swap Y and Z in reporting to match user expectation
                 dims.append({
                     "name": p.get("name","?"),
                     "width_mm": round((bb['highX']-bb['lowX'])*1000,1),
@@ -133,16 +144,14 @@ def handle_create_version(a):
     s, d = api_post(f"/documents/d/{a['document_id']}/versions", {"name": a.get("version_name","Backup")})
     return json.dumps({"success": s in (200,201)})
 
-# BUILD HANDLERS — AXIS FIX: sketch Y→model Z (depth), extrude→model Y (height)
-# So we put DEPTH in sketch Y, and HEIGHT as extrude distance
-
+# BUILD HANDLERS
 def handle_create_box_part(a):
     w, h, d = a["width_mm"]/1000, a["height_mm"]/1000, a["depth_mm"]/1000
     pn = a.get("part_name", "Box")
     def fn(ps, f, t, r):
         sk = ps.add_sketch(f, name="Profile")
-        sk.add_corner_rectangle(corner_1=(-w/2, 0), corner_2=(w/2, d))  # d in sketch-Y
-        ps.add_extrude(sk.faces, distance=h, name=pn)  # h as extrude
+        sk.add_corner_rectangle(corner_1=(-w/2, 0), corner_2=(w/2, d))
+        ps.add_extrude(sk.faces, distance=h, name=pn)
     return _build(a.get("document_name","Box"), fn)
 
 def handle_create_hollow_box(a):
